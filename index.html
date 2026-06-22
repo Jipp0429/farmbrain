@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FarmBrain - 출하 타이밍 AI 어드바이저</title>
+<style>
+  :root {
+    --main-green: #1D9E75;
+    --main-green-dark: #167a5a;
+    --main-green-light: #E6F5EF;
+    --bg: #ffffff;
+    --bg-card: #ffffff;
+    --text: #1a1a1a;
+    --text-sub: #6b7280;
+    --border: #e5e7eb;
+    --danger: #e0584b;
+    --warn: #e0a23b;
+  }
+  html[data-theme="dark"] {
+    --main-green: #2ec38e;
+    --main-green-dark: #5fd9ac;
+    --main-green-light: #173a30;
+    --bg: #111417;
+    --bg-card: #1b1f23;
+    --text: #f1f3f4;
+    --text-sub: #9aa3ab;
+    --border: #2a2f34;
+    --danger: #f0796c;
+    --warn: #f0bb5e;
+  }
+  html[data-theme="dark"] .topbar,
+  html[data-theme="dark"] .bottom-nav,
+  html[data-theme="dark"] .card,
+  html[data-theme="dark"] .modal-box,
+  html[data-theme="dark"] .chat-input-bar,
+  html[data-theme="dark"] .farmmap-result,
+  html[data-theme="dark"] #screen-register .container {
+    background: var(--bg-card);
+  }
+  html[data-theme="dark"] body { background: var(--bg); }
+  html[data-theme="dark"] .input-group input,
+  html[data-theme="dark"] .input-group select {
+    background: var(--bg-card); color: var(--text);
+  }
+  html[data-theme="dark"] .gauge-svg circle:first-child { stroke: #2a2f34; }
+  html[data-theme="dark"] .farmmap-map-preview {
+    background: repeating-linear-gradient(45deg, #1c2420 0 10px, #182019 10px 20px);
+  }
+  .theme-toggle {
+    height: 38px; border-radius: 10px; border: 1.5px solid var(--border);
+    background: transparent; color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px; margin-left: 8px;
+    padding: 0 14px; white-space: nowrap;
+  }
+  .theme-toggle:hover { background: var(--main-green-light); }
+  .topbar-right { display: flex; align-items: center; gap: 4px; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+  }
+  #app { min-height: 100vh; display: flex; flex-direction: column; }
+  .screen { display: none; flex: 1; flex-direction: column; }
+  .screen.active { display: flex; }
+
+  /* ---------- Common ---------- */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 24px; border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; background: #fff; z-index: 10;
+  }
+  .logo { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 20px; color: var(--main-green); cursor: pointer; }
+  .logo-icon {
+    width: 30px; height: 30px; border-radius: 8px; background: var(--main-green);
+    display: flex; align-items: center; justify-content: center; color: #fff; font-size: 16px; font-weight: 900;
+  }
+  .btn {
+    border: none; border-radius: 10px; padding: 11px 20px; font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: all .15s ease;
+  }
+  .btn-primary { background: var(--main-green); color: #fff; }
+  .btn-primary:hover { background: var(--main-green-dark); }
+  .btn-outline { background: #fff; color: var(--main-green); border: 1.5px solid var(--main-green); }
+  .btn-outline:hover { background: var(--main-green-light); }
+  .btn-block { width: 100%; }
+  .container { max-width: 480px; margin: 0 auto; width: 100%; padding: 24px 20px 100px; align-self: center; }
+
+  /* ---------- Bottom Nav ---------- */
+  .bottom-nav {
+    position: sticky; bottom: 0; display: flex; border-top: 1px solid var(--border);
+    background: #fff; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); z-index: 10;
+  }
+  .nav-item {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 6px 0; cursor: pointer; color: var(--text-sub); font-size: 11px; font-weight: 600;
+    border: none; background: none;
+  }
+  .nav-item.active { color: var(--main-green); }
+  .nav-icon { font-size: 20px; }
+
+  /* ================= LANDING ================= */
+  .landing-hero {
+    background: linear-gradient(160deg, var(--main-green) 0%, #15805f 100%);
+    color: #fff; padding: 56px 24px 64px; text-align: center; position: relative; overflow: hidden;
+  }
+  .landing-hero::after {
+    content: ""; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px;
+    background: rgba(255,255,255,.08); border-radius: 50%;
+  }
+  .landing-badge {
+    display: inline-block; background: rgba(255,255,255,.18); padding: 6px 14px; border-radius: 20px;
+    font-size: 12px; font-weight: 700; margin-bottom: 18px; letter-spacing: .2px;
+  }
+  .landing-hero h1 { font-size: 28px; font-weight: 800; line-height: 1.4; margin-bottom: 12px; }
+  .landing-hero p { font-size: 15px; opacity: .92; line-height: 1.6; }
+  .landing-score-preview {
+    margin: 28px auto 0; width: 130px; height: 130px; border-radius: 50%;
+    background: rgba(255,255,255,.12); border: 2px solid rgba(255,255,255,.5);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .landing-score-preview .num { font-size: 38px; font-weight: 800; }
+  .landing-score-preview .lbl { font-size: 12px; opacity: .85; margin-top: 2px; }
+
+  .landing-body { padding: 36px 24px; max-width: 480px; margin: 0 auto; width: 100%; align-self: center; }
+  .feature-row { display: flex; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--border); }
+  .feature-row:last-child { border-bottom: none; }
+  .feature-icon {
+    width: 44px; height: 44px; border-radius: 12px; background: var(--main-green-light);
+    display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0;
+  }
+  .feature-text h3 { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .feature-text p { font-size: 13px; color: var(--text-sub); line-height: 1.5; }
+
+  .landing-cta { padding: 8px 24px 40px; max-width: 480px; margin: 0 auto; width: 100%; align-self: center; }
+  .landing-cta .sub-link { text-align: center; margin-top: 14px; font-size: 13px; color: var(--text-sub); }
+  .landing-cta .sub-link span { color: var(--main-green); font-weight: 700; cursor: pointer; }
+
+  /* login modal */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none;
+    align-items: center; justify-content: center; z-index: 100; padding: 20px;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal-box { background: #fff; border-radius: 16px; padding: 28px; width: 100%; max-width: 360px; }
+  .modal-box h2 { font-size: 18px; font-weight: 800; margin-bottom: 18px; }
+  .input-group { margin-bottom: 14px; }
+  .input-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; color: var(--text-sub); }
+  .input-group input, .input-group select {
+    width: 100%; padding: 11px 12px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 14px;
+    font-family: inherit;
+  }
+  .input-group input:focus, .input-group select:focus { outline: none; border-color: var(--main-green); }
+  .modal-close { text-align: center; margin-top: 14px; font-size: 13px; color: var(--text-sub); cursor: pointer; }
+
+  /* ================= DASHBOARD ================= */
+  .dash-header { padding: 4px 0 18px; }
+  .dash-header .greet { font-size: 13px; color: var(--text-sub); margin-bottom: 4px; }
+  .dash-header .field-name { font-size: 20px; font-weight: 800; }
+  .dash-header .field-name span { color: var(--main-green); }
+
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 20px; margin-bottom: 16px; }
+  .card-title { font-size: 14px; font-weight: 700; color: var(--text-sub); margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; }
+  .badge { font-size: 11px; padding: 3px 9px; border-radius: 20px; font-weight: 700; }
+  .badge-good { background: var(--main-green-light); color: var(--main-green-dark); }
+  .badge-warn { background: #FEF3E2; color: var(--warn); }
+  .badge-danger { background: #FCE9E7; color: var(--danger); }
+  .badge-tier1 { background: #FCE9E7; color: var(--danger); }
+  .badge-tier2 { background: var(--main-green-light); color: var(--main-green-dark); }
+  .badge-tier3 { background: #FEF3E2; color: var(--warn); }
+  .badge-tier4 { background: #E5EEFB; color: #3b6ec2; }
+  .badge-tier5 { background: #E9EAEC; color: #374151; }
+
+  .gauge-wrap { display: flex; flex-direction: column; align-items: center; padding: 8px 0 4px; }
+  .gauge-svg { width: 200px; height: 200px; }
+  .gauge-center-num { font-size: 44px; font-weight: 800; fill: var(--text); }
+  .gauge-center-lbl { font-size: 13px; fill: var(--text-sub); font-weight: 600; }
+  .gauge-action {
+    margin-top: 14px; background: var(--main-green-light); color: var(--main-green-dark);
+    padding: 12px 16px; border-radius: 12px; font-size: 13px; font-weight: 700; text-align: center; line-height: 1.5;
+  }
+
+  .trend-chart { width: 100%; aspect-ratio: 320 / 140; height: auto; display: block; }
+
+  .sim-controls { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  .summary-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  .summary-card { display: flex; gap: 14px; align-items: flex-start; }
+  .summary-icon {
+    width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+    font-size: 19px; flex-shrink: 0;
+  }
+  .summary-icon.weather { background: #E8F1FB; }
+  .summary-icon.price { background: #FFF4E0; }
+  .summary-icon.pest { background: #FCE9E7; }
+  .summary-content h4 { font-size: 14px; font-weight: 700; margin-bottom: 3px; }
+  .summary-content p { font-size: 12.5px; color: var(--text-sub); line-height: 1.5; }
+
+  /* ================= CHATBOT ================= */
+  .chat-screen.active { flex-direction: column; height: 100vh; }
+  .chat-messages { flex: 1; overflow-y: auto; padding: 18px 16px; display: flex; flex-direction: column; gap: 14px; }
+  .briefing-card {
+    background: linear-gradient(135deg, var(--main-green-light), var(--bg-card));
+    border: 1px solid var(--main-green-light); border-radius: 16px; padding: 18px;
+  }
+  .briefing-card .tag { font-size: 11px; font-weight: 800; color: var(--main-green-dark); margin-bottom: 8px; display: flex; align-items: center; gap: 5px; }
+  .briefing-card p { font-size: 13.5px; line-height: 1.7; color: var(--text); }
+  .briefing-card .time { font-size: 11px; color: var(--text-sub); margin-top: 10px; }
+
+  .msg { max-width: 80%; padding: 12px 14px; border-radius: 14px; font-size: 14px; line-height: 1.55; }
+  .msg.bot { align-self: flex-start; background: var(--main-green-light); border-bottom-left-radius: 4px; }
+  .msg.user { align-self: flex-end; background: var(--main-green); color: #fff; border-bottom-right-radius: 4px; }
+  .msg-row { display: flex; gap: 8px; align-items: flex-end; }
+  .msg-row.user-row { justify-content: flex-end; }
+  .bot-avatar {
+    width: 28px; height: 28px; border-radius: 50%; background: var(--main-green);
+    display: flex; align-items: center; justify-content: center; color: #fff; font-size: 13px; font-weight: 800; flex-shrink: 0;
+  }
+  .quick-replies { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 0 6px; }
+  .quick-chip {
+    border: 1.5px solid var(--main-green); color: var(--main-green-dark); background: #fff;
+    padding: 7px 13px; border-radius: 20px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  .quick-chip:hover { background: var(--main-green-light); }
+  .typing-dots { display: flex; gap: 4px; padding: 6px 2px; }
+  .typing-dots span {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--main-green); opacity: .4;
+    animation: blink 1.2s infinite ease-in-out;
+  }
+  .typing-dots span:nth-child(2) { animation-delay: .2s; }
+  .typing-dots span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+
+  .chat-input-bar {
+    display: flex; gap: 8px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border); background: #fff;
+  }
+  .chat-input-bar input {
+    flex: 1; border: 1.5px solid var(--border); border-radius: 24px; padding: 12px 16px; font-size: 14px;
+    font-family: inherit;
+  }
+  .chat-input-bar input:focus { outline: none; border-color: var(--main-green); }
+  .send-btn {
+    width: 44px; height: 44px; border-radius: 50%; background: var(--main-green); color: #fff;
+    border: none; font-size: 17px; cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  }
+  .send-btn:hover { background: var(--main-green-dark); }
+
+  /* ================= 농지 등록 ================= */
+  .form-section { margin-bottom: 22px; }
+  .form-section-title { font-size: 14px; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+  .farmmap-box {
+    border: 1.5px dashed var(--main-green); border-radius: 14px; background: var(--main-green-light);
+    padding: 20px; text-align: center; cursor: pointer; transition: background .15s;
+  }
+  .farmmap-box:hover { background: #d9f0e7; }
+  .farmmap-box .icon { font-size: 30px; margin-bottom: 8px; }
+  .farmmap-box h4 { font-size: 14px; font-weight: 700; color: var(--main-green-dark); margin-bottom: 4px; }
+  .farmmap-box p { font-size: 12px; color: var(--text-sub); }
+
+  .farmmap-result {
+    display: none; border: 1.5px solid var(--main-green); border-radius: 14px; padding: 16px; background: #fff;
+    margin-top: 12px;
+  }
+  .farmmap-result.active { display: block; }
+  .farmmap-result .row { display: flex; justify-content: space-between; padding: 7px 0; font-size: 13px; border-bottom: 1px solid var(--border); }
+  .farmmap-result .row:last-child { border-bottom: none; }
+  .farmmap-result .row .k { color: var(--text-sub); }
+  .farmmap-result .row .v { font-weight: 700; }
+  .farmmap-map-preview {
+    width: 100%; height: 130px; border-radius: 10px; margin-bottom: 12px;
+    background: repeating-linear-gradient(45deg, #e9f5ef 0 10px, #dcefe6 10px 20px);
+    position: relative; overflow: hidden; border: 1px solid var(--border);
+  }
+  .farmmap-map-preview .plot {
+    position: absolute; top: 30%; left: 25%; width: 50%; height: 45%;
+    background: rgba(29,158,117,.35); border: 2px solid var(--main-green); border-radius: 4px;
+  }
+  .farmmap-map-preview .pin { position: absolute; top: 18%; left: 46%; font-size: 22px; }
+
+  select, input[type=text], input[type=number] { font-family: inherit; }
+
+  .register-success {
+    display: none; text-align: center; padding: 60px 24px;
+  }
+  .register-success.active { display: flex; flex-direction: column; align-items: center; }
+  .register-success .check {
+    width: 64px; height: 64px; border-radius: 50%; background: var(--main-green-light); color: var(--main-green);
+    display: flex; align-items: center; justify-content: center; font-size: 32px; margin-bottom: 18px;
+  }
+  .register-success h3 { font-size: 18px; font-weight: 800; margin-bottom: 8px; }
+  .register-success p { font-size: 13px; color: var(--text-sub); margin-bottom: 24px; }
+
+  .toast {
+    position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: #1a1a1a; color: #fff; padding: 12px 20px; border-radius: 10px; font-size: 13px;
+    opacity: 0; pointer-events: none; transition: all .25s ease; z-index: 200; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ================= DESKTOP / TABLET (>=900px) ================= */
+  @media (min-width: 900px) {
+    .topbar { padding: 16px 40px; }
+    .container { max-width: 1080px; padding: 32px 40px 60px; }
+
+    /* bottom nav -> slim top-anchored nav bar, not full width mobile style */
+    .bottom-nav {
+      position: static; justify-content: center; gap: 8px; padding: 14px 0;
+      border-top: none; border-bottom: 1px solid var(--border);
+    }
+    .nav-item {
+      flex: none; flex-direction: row; gap: 6px; padding: 8px 20px; border-radius: 10px; font-size: 13px;
+    }
+    .nav-item.active { background: var(--main-green-light); }
+    .nav-icon { font-size: 16px; }
+
+    /* ---- Landing ---- */
+    .landing-hero {
+      display: flex; align-items: center; justify-content: center; gap: 60px;
+      padding: 80px 60px; text-align: left;
+    }
+    .landing-hero-text { max-width: 460px; }
+    .landing-hero h1 { font-size: 38px; }
+    .landing-hero p { font-size: 16px; }
+    .landing-score-preview { margin: 28px 0 0; width: 170px; height: 170px; flex-shrink: 0; }
+    .landing-score-preview .num { font-size: 48px; }
+    .landing-body { max-width: 1080px; padding: 56px 40px; }
+    .feature-row { padding: 22px 0; }
+    .landing-cta { max-width: 420px; padding: 12px 40px 56px; }
+
+    /* ---- Dashboard: 2-column grid ---- */
+    .dash-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start;
+    }
+    .sim-controls { grid-template-columns: repeat(3, 1fr); }
+    .summary-grid { grid-template-columns: repeat(3, 1fr); margin-top: 16px; }
+    .summary-grid .card { margin-bottom: 0; }
+    .summary-card { flex-direction: column; }
+
+    /* ---- Chatbot: centered column ---- */
+    .chat-screen { align-items: center; }
+    .chat-messages { max-width: 720px; width: 100%; margin: 0 auto; padding: 28px 16px; align-self: center; }
+    .quick-replies { max-width: 720px; width: 100%; margin: 0 auto; padding: 0 16px 14px; align-self: center; }
+    .chat-input-bar { max-width: 720px; width: 100%; margin: 0 auto; padding: 14px 16px 18px; border-top: none; align-self: center; }
+    #screen-chatbot { border-top: 1px solid var(--border); }
+
+    /* ---- Register: 2-column form ---- */
+    .register-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; }
+    .register-grid .btn-block { grid-column: 1 / -1; max-width: 320px; justify-self: start; }
+  }
+
+  @media (min-width: 1200px) {
+    .container { max-width: 1200px; }
+    .landing-body { max-width: 1200px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ================= 1. LANDING ================= -->
+  <section class="screen active" id="screen-landing">
+    <div class="topbar">
+      <div class="logo"><div class="logo-icon">F</div>FarmBrain</div>
+      <div class="topbar-right">
+        <button class="theme-toggle" onclick="toggleTheme()" id="themeToggleBtn">다크모드🌙</button>
+        <button class="btn btn-outline" onclick="openLogin()">로그인</button>
+      </div>
+    </div>
+
+    <div class="landing-hero">
+      <div class="landing-hero-text">
+        <span class="landing-badge">팜맵 기반 AI 출하 어드바이저</span>
+        <h1>오늘, 우리 농산물을<br>팔아야 할까요?</h1>
+        <p>여러 공공데이터를 종합 분석해 출하 타이밍을 점수로 알려드려요</p>
+      </div>
+      <div class="landing-score-preview">
+        <div class="num" id="landingScoreNum">0</div>
+        <div class="lbl">오늘의 출하 점수</div>
+      </div>
+    </div>
+
+    <div class="landing-body">
+      <div class="feature-row">
+        <div class="feature-icon">📊</div>
+        <div class="feature-text">
+          <h3>출하 타이밍 점수 0~100점</h3>
+          <p>가격·기상·병해충을 종합해 숫자 하나로 결론을 드립니다</p>
+        </div>
+      </div>
+      <div class="feature-row">
+        <div class="feature-icon">🔔</div>
+        <div class="feature-text">
+          <h3>매일 아침 7시 선제적 AI 브리핑</h3>
+          <p>물어보기 전에 AI가 먼저 농지 상태를 알려드려요</p>
+        </div>
+      </div>
+      <div class="feature-row">
+        <div class="feature-icon">🗺️</div>
+        <div class="feature-text">
+          <h3>팜맵 필지 기반 완전 개인화</h3>
+          <p>내 필지 좌표 기준으로 기상청·농진청·KAMIS 데이터를 연동</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="landing-cta">
+      <button class="btn btn-primary btn-block" onclick="openLogin()">무료로 시작하기</button>
+      <div class="sub-link">이미 계정이 있나요? <span onclick="openLogin()">로그인</span></div>
+    </div>
+  </section>
+
+  <!-- ================= 2. DASHBOARD ================= -->
+  <section class="screen" id="screen-dashboard">
+    <div class="topbar">
+      <div class="logo" onclick="goTo('landing')"><div class="logo-icon">F</div>FarmBrain</div>
+      <div class="topbar-right">
+        <button class="theme-toggle" onclick="toggleTheme()">다크모드🌙</button>
+        <span style="font-size:13px;color:var(--text-sub);">👤 김농부님</span>
+      </div>
+    </div>
+    <div class="container">
+      <div class="dash-header">
+        <div class="greet">2026년 6월 22일 (월) · 군산시 회현면</div>
+        <div class="field-name">🥬 <span>대추토마토</span> 1필지 (2,340㎡)</div>
+      </div>
+
+      <div class="card" id="simCard">
+        <div class="card-title">⚙️ 출하 점수 시뮬레이션 조건
+          <span style="font-size:11px;font-weight:500;color:var(--text-sub);">조건 변경 시 점수 자동 재계산</span>
+        </div>
+        <div class="sim-controls">
+          <div class="input-group">
+            <label>날씨 (가중치 35%)</label>
+            <select id="simWeather" onchange="updateScore()">
+              <option value="clear">☀️ 맑음 · 쾌청</option>
+              <option value="short_rain">🌦️ 단기 강수 예보 (1~3일)</option>
+              <option value="long_rain">🌧️ 장기 강수 지속 (5일 이상)</option>
+              <option value="typhoon">🌀 태풍 · 집중호우 특보</option>
+              <option value="heatwave">🥵 폭염 지속</option>
+              <option value="coldwave">🥶 서리 · 한파 예보</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label>KAMIS 가격 추이 (가중치 40%)</label>
+            <select id="simPrice" onchange="updateScore()">
+              <option value="high_rising">📈 평년 대비 높음 · 상승 중</option>
+              <option value="flat">➖ 평년 수준 · 보합</option>
+              <option value="falling_rebound">📉 하락 중 · 반등 예상</option>
+              <option value="crash">⚠️ 가격 급락 중</option>
+              <option value="surge">🚀 가격 급등 중</option>
+            </select>
+          </div>
+          <div class="input-group" style="margin-bottom:0;">
+            <label>병해충 위험도 (가중치 15%)</label>
+            <select id="simPest" onchange="updateScore()">
+              <option value="none">🟢 위험 없음</option>
+              <option value="caution">🟡 지역 주의보</option>
+              <option value="alert">🐛 내 필지 주변 발생 경보</option>
+              <option value="infected">🦠 내 작물 감염 초기</option>
+              <option value="phi">🚫 농약 살포 직후 (PHI 미경과)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="dash-grid">
+      <div class="card">
+        <div class="card-title">오늘의 출하 타이밍 점수 <span class="badge badge-good" id="scoreBadge">출하 권장</span></div>
+        <div class="gauge-wrap">
+          <svg class="gauge-svg" viewBox="0 0 200 200">
+            <circle cx="100" cy="100" r="80" fill="none" stroke="#eef2f0" stroke-width="16"/>
+            <circle cx="100" cy="100" r="80" fill="none" stroke="#1D9E75" stroke-width="16" id="scoreArc"
+              stroke-linecap="round" stroke-dasharray="502.4" stroke-dashoffset="140.7"
+              transform="rotate(-90 100 100)" style="transition: stroke-dashoffset .4s ease;"/>
+            <text x="100" y="98" text-anchor="middle" class="gauge-center-num" id="scoreNum">72</text>
+            <text x="100" y="122" text-anchor="middle" class="gauge-center-lbl">/ 100점</text>
+          </svg>
+          <div class="gauge-action" id="scoreAction">
+            🌤️ 이번 주 가격 강세 + 강수 적음 — <br><b>3일 내 출하를 권장합니다</b>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">이번주 점수 추이</div>
+        <svg class="trend-chart" viewBox="0 0 320 140">
+          <polyline points="10,90 55,95 100,80 145,60 190,50 235,35 280,30" fill="none" stroke="#1D9E75" stroke-width="3" stroke-linecap="round"/>
+          <g fill="#1D9E75">
+            <circle cx="10" cy="90"/><circle cx="55" cy="95"/><circle cx="100" cy="80"/>
+            <circle cx="145" cy="60"/><circle cx="190" cy="50"/><circle cx="235" cy="35"/><circle cx="280" cy="30" r="4.5"/>
+          </g>
+          <g font-size="11" fill="#6b7280">
+            <text x="10" y="132" text-anchor="middle">월</text>
+            <text x="55" y="132" text-anchor="middle">화</text>
+            <text x="100" y="132" text-anchor="middle">수</text>
+            <text x="145" y="132" text-anchor="middle">목</text>
+            <text x="190" y="132" text-anchor="middle">금</text>
+            <text x="235" y="132" text-anchor="middle">토</text>
+            <text x="280" y="132" text-anchor="middle" font-weight="700" fill="#1D9E75">일(오늘)</text>
+          </g>
+        </svg>
+      </div>
+      </div>
+
+      <div class="summary-grid">
+        <div class="card summary-card">
+          <div class="summary-icon weather" id="weatherIcon">⛅</div>
+          <div class="summary-content">
+            <h4>날씨 · 회현면 일대</h4>
+            <p id="weatherSummary">오늘 24℃ / 강수 10% · 이번 주 강수 적어 작업 적기. 화~수요일 약한 비 예보</p>
+          </div>
+        </div>
+        <div class="card summary-card">
+          <div class="summary-icon price">💰</div>
+          <div class="summary-content">
+            <h4>KAMIS 도매가 · 대추토마토</h4>
+            <p id="priceSummary">오늘 5kg당 21,400원 (전주 대비 +8.2%) · 최근 3일 연속 상승세</p>
+          </div>
+        </div>
+        <div class="card summary-card">
+          <div class="summary-icon pest" id="pestIcon">🐛</div>
+          <div class="summary-content">
+            <h4>병해충 동향</h4>
+            <p id="pestSummary">인근 필지 담배가루이 발생 주의보 (낮은 위험도) · 내 필지 이력 없음</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="bottom-nav">
+      <button class="nav-item active" data-screen="dashboard" onclick="goTo('dashboard')"><span class="nav-icon">🏠</span>대시보드</button>
+      <button class="nav-item" data-screen="chatbot" onclick="goTo('chatbot')"><span class="nav-icon">💬</span>AI 챗봇</button>
+      <button class="nav-item" data-screen="register" onclick="goTo('register')"><span class="nav-icon">🗺️</span>농지 등록</button>
+    </div>
+  </section>
+
+  <!-- ================= 3. CHATBOT ================= -->
+  <section class="screen chat-screen" id="screen-chatbot">
+    <div class="topbar">
+      <div class="logo" onclick="goTo('landing')"><div class="logo-icon">F</div>FarmBrain</div>
+      <div class="topbar-right">
+        <button class="theme-toggle" onclick="toggleTheme()">다크모드🌙</button>
+        <span style="font-size:13px;color:var(--text-sub);">AI 어드바이저</span>
+      </div>
+    </div>
+    <div class="chat-messages" id="chatMessages">
+      <div class="briefing-card">
+        <div class="tag">☀️ 아침 브리핑 · 오전 7:00</div>
+        <p>
+          김농부님 안녕하세요! 오늘 <b>대추토마토 필지</b>의 출하 점수는 <b>72점</b>입니다.<br><br>
+          KAMIS 도매가가 3일 연속 오르고 있고, 이번 주 강수가 적어 작업 여건도 좋습니다. 인근 필지에 담배가루이 주의보가 있으니 출하 전 잎 뒷면을 한 번 확인해 주세요.<br><br>
+          <b>👉 3일 내 출하를 권장드립니다.</b>
+        </p>
+        <div class="time">방금 전</div>
+      </div>
+
+      <div class="msg-row">
+        <div class="bot-avatar">F</div>
+        <div class="msg bot">안녕하세요, 무엇을 도와드릴까요? 아래 자주 묻는 질문을 눌러보셔도 좋아요 🙂</div>
+      </div>
+    </div>
+
+    <div class="quick-replies" id="quickReplies" style="padding:0 16px 10px;">
+      <span class="quick-chip" onclick="sendQuick('지금 출하해도 될까요?')">지금 출하해도 될까요?</span>
+      <span class="quick-chip" onclick="sendQuick('이번주 날씨 어때요?')">이번주 날씨 어때요?</span>
+      <span class="quick-chip" onclick="sendQuick('병해충 위험 있나요?')">병해충 위험 있나요?</span>
+    </div>
+
+    <div class="chat-input-bar">
+      <input type="text" id="chatInput" placeholder="메시지를 입력하세요..." onkeydown="if(event.key==='Enter')sendMessage()">
+      <button class="send-btn" onclick="sendMessage()">➤</button>
+    </div>
+    <div class="bottom-nav">
+      <button class="nav-item" data-screen="dashboard" onclick="goTo('dashboard')"><span class="nav-icon">🏠</span>대시보드</button>
+      <button class="nav-item active" data-screen="chatbot" onclick="goTo('chatbot')"><span class="nav-icon">💬</span>AI 챗봇</button>
+      <button class="nav-item" data-screen="register" onclick="goTo('register')"><span class="nav-icon">🗺️</span>농지 등록</button>
+    </div>
+  </section>
+
+  <!-- ================= 4. 농지 등록 ================= -->
+  <section class="screen" id="screen-register">
+    <div class="topbar">
+      <div class="logo" onclick="goTo('landing')"><div class="logo-icon">F</div>FarmBrain</div>
+      <div class="topbar-right">
+        <button class="theme-toggle" onclick="toggleTheme()">다크모드🌙</button>
+        <span style="font-size:13px;color:var(--text-sub);">농지 등록</span>
+      </div>
+    </div>
+    <div class="container" id="registerForm">
+      <div class="register-grid">
+      <div class="form-section">
+        <div class="form-section-title">🗺️ 팜맵 필지 연동</div>
+        <div class="farmmap-box" id="farmmapBox" onclick="connectFarmmap()">
+          <div class="icon">📍</div>
+          <h4>주소 또는 필지를 검색해 연동하세요</h4>
+          <p>팜맵 DB에서 필지 경계·지목·면적을 자동으로 불러옵니다</p>
+        </div>
+        <div class="farmmap-result" id="farmmapResult">
+          <div class="farmmap-map-preview">
+            <div class="plot"></div>
+            <div class="pin">📍</div>
+          </div>
+          <div class="row"><span class="k">주소</span><span class="v">전북 군산시 회현면 둔덕리 482-1</span></div>
+          <div class="row"><span class="k">지목</span><span class="v">전 (밭)</span></div>
+          <div class="row"><span class="k">면적</span><span class="v">2,340㎡ (708평)</span></div>
+          <div class="row"><span class="k">농경지분류</span><span class="v">시설재배지</span></div>
+          <div class="row"><span class="k">필지 ID</span><span class="v">FM-45130-2026-0482</span></div>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">🌱 재배 정보</div>
+        <div class="input-group">
+          <label>재배 작물</label>
+          <select id="cropSelect">
+            <option value="대추토마토" selected>대추토마토</option>
+            <option value="딸기">딸기</option>
+            <option value="상추">상추</option>
+            <option value="고추">고추</option>
+            <option value="배추">배추</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label>정식(파종) 일자</label>
+          <input type="text" value="2026-03-15" id="plantDate">
+        </div>
+        <div class="input-group">
+          <label>예상 출하 시기</label>
+          <input type="text" value="2026-06-25 ~ 2026-07-10" id="harvestDate">
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-block" onclick="registerField()">농지 등록 완료</button>
+      </div>
+    </div>
+
+    <div class="register-success" id="registerSuccess">
+      <div class="check">✓</div>
+      <h3>농지 등록이 완료되었어요</h3>
+      <p>팜맵 필지 데이터 연동이 완료되었습니다.<br>내일 아침 7시부터 AI 브리핑을 받아보세요.</p>
+      <button class="btn btn-primary" onclick="goTo('dashboard')">대시보드로 이동</button>
+    </div>
+
+    <div class="bottom-nav" id="registerNav">
+      <button class="nav-item" data-screen="dashboard" onclick="goTo('dashboard')"><span class="nav-icon">🏠</span>대시보드</button>
+      <button class="nav-item" data-screen="chatbot" onclick="goTo('chatbot')"><span class="nav-icon">💬</span>AI 챗봇</button>
+      <button class="nav-item active" data-screen="register" onclick="goTo('register')"><span class="nav-icon">🗺️</span>농지 등록</button>
+    </div>
+  </section>
+
+</div>
+
+<!-- LOGIN MODAL -->
+<div class="modal-overlay" id="loginModal">
+  <div class="modal-box">
+    <h2>FarmBrain 로그인</h2>
+    <div class="input-group">
+      <label>아이디 (휴대폰 번호)</label>
+      <input type="text" placeholder="010-0000-0000" value="010-1234-5678">
+    </div>
+    <div class="input-group">
+      <label>비밀번호</label>
+      <input type="text" placeholder="비밀번호 입력" value="••••••••">
+    </div>
+    <button class="btn btn-primary btn-block" onclick="login()">로그인</button>
+    <div class="modal-close" onclick="closeLogin()">닫기</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    document.querySelectorAll('.theme-toggle').forEach(btn => {
+      btn.textContent = theme === 'dark' ? '라이트모드☀️' : '다크모드🌙';
+    });
+    localStorage.setItem('farmbrain-theme', theme);
+  }
+
+  function toggleTheme() {
+    const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    applyTheme(current === 'dark' ? 'light' : 'dark');
+  }
+
+  function animateLandingScore() {
+    const el = document.getElementById('landingScoreNum');
+    if (!el) return;
+    const target = 72;
+    const duration = 1800;
+    const start = performance.now();
+    function easeOutExpo(t) { return t === 1 ? 1 : 1 - Math.pow(2, -10 * t); }
+    function step(now) {
+      const t = Math.min((now - start) / duration, 1);
+      const eased = easeOutExpo(t);
+      el.textContent = Math.round(eased * target);
+      if (t < 1) {
+        requestAnimationFrame(step);
+      }
+    }
+    requestAnimationFrame(step);
+  }
+
+  const GAUGE_CIRCUMFERENCE = 502.4;
+
+  /* 점수 산식: "지금 출하하면 얼마나 유리한가" — 조건별 점수 영향표 그대로 반영 (base 50 + 가중 합산) */
+  const WEATHER_EFFECT = { clear: 0, short_rain: 10, long_rain: -15, heatwave: 15, coldwave: 20, typhoon: 25 };
+  const PRICE_EFFECT = { high_rising: 20, flat: 0, falling_rebound: -15, crash: 20, surge: 25 };
+  const PEST_EFFECT = { none: 0, caution: 5, alert: 15, infected: -10, phi: -40 };
+
+  const WEATHER_TEXT = {
+    clear: { icon: '☀️', card: '날씨 양호, 출하 작업 문제없음', advice: '날씨 조건 양호 — 가격·병해충 조건 중심으로 판단하세요' },
+    short_rain: { icon: '🌦️', card: '단기 강수 예보, 물량 감소로 가격 반등 가능', advice: '비 전후 출하 타이밍 — 물량 감소로 가격 반등 기대 가능합니다' },
+    long_rain: { icon: '🌧️', card: '장기 강수 지속, 품질 저하·공급 과잉 우려', advice: '장기 강수로 품질 저하 우려 — 빠른 출하가 필요합니다' },
+    heatwave: { icon: '🥵', card: '폭염으로 작물 품질 빠르게 저하 중', advice: '폭염으로 품질 저하 진행 중 — 즉시 출하를 권장합니다' },
+    coldwave: { icon: '🥶', card: '한파 예보, 동해 피해 발생 가능', advice: '한파 예보 — 동해 피해 전 빠른 출하가 필요합니다' },
+    typhoon: { icon: '🌀', card: '태풍·집중호우 특보 발령, 즉시 수확 필요', advice: '태풍 특보 발령 — 피해 전 즉시 수확·출하하세요' }
+  };
+
+  const PRICE_TEXT = {
+    high_rising: { card: '현재 가격 평년 대비 높음, 출하 적기', advice: '가격 호조 — 지금이 출하 적기입니다' },
+    flat: { card: '현재 가격 평년 수준 유지 중', advice: '가격 보합세 — 다른 조건 종합해서 판단하세요' },
+    falling_rebound: { card: '현재 가격 하락 중, 반등 가능성 있음', advice: '가격 하락세 — 반등 시점까지 대기를 권장합니다' },
+    crash: { card: '가격 급락 중, 추가 하락 전 손절 필요', advice: '가격 급락 중 — 추가 하락 전 빠른 출하가 유리합니다' },
+    surge: { card: '가격 급등, 지금이 최적 출하 타이밍', advice: '가격 급등 — 지금 출하하면 최고 수익을 기대할 수 있습니다' }
+  };
+
+  const PEST_TEXT = {
+    none: { icon: '🟢', card: '내 필지 주변 병해충 발생 없음', advice: '병해충 위험 없음 — 작물 상태 양호합니다' },
+    caution: { icon: '🟡', card: '인근 지역 병해충 주의보 발령', advice: '인근 지역 주의보 — 내 작물 상태 확인 후 출하 고려하세요' },
+    alert: { icon: '🐛', card: '내 필지 주변 병해충 발생, 확산 전 출하 권장', advice: '주변 필지 병해충 발생 — 내 작물 감염 전 빠른 출하를 권장합니다' },
+    infected: { icon: '🦠', card: '내 작물 감염 초기, 방제 후 안전기간 확인 필요', advice: '작물 감염 확인 — 방제 후 수확 전 안전기간을 반드시 확인하세요' },
+    phi: { icon: '🚫', card: '농약 살포 후 안전기간 미경과, 출하 불가', advice: '농약 안전기간 미경과 — 잔류 문제로 현재 출하가 불가합니다' }
+  };
+
+  function updateScore() {
+    const weather = document.getElementById('simWeather').value;
+    const price = document.getElementById('simPrice').value;
+    const pest = document.getElementById('simPest').value;
+
+    let score = 50 + WEATHER_EFFECT[weather] + PRICE_EFFECT[price] + PEST_EFFECT[pest];
+    score = Math.max(0, Math.min(100, score));
+
+    const arc = document.getElementById('scoreArc');
+    const numEl = document.getElementById('scoreNum');
+    numEl.textContent = score;
+    const offset = GAUGE_CIRCUMFERENCE - (score / 100) * GAUGE_CIRCUMFERENCE;
+    arc.setAttribute('stroke-dashoffset', offset);
+
+    const badge = document.getElementById('scoreBadge');
+    const action = document.getElementById('scoreAction');
+
+    // 종합 권고 메시지 (점수 범위별) — 상단 배지 + 하단 종합 메시지
+    let tierColor;
+    if (score >= 80) {
+      badge.textContent = '🔴 즉시 출하';
+      badge.className = 'badge badge-tier1';
+      action.innerHTML = '모든 조건이 출하에 유리합니다 — <br><b>오늘 바로 출하하세요</b>';
+      tierColor = 'var(--danger)';
+    } else if (score >= 60) {
+      badge.textContent = '🟢 출하 권장';
+      badge.className = 'badge badge-tier2';
+      action.innerHTML = '출하 조건이 양호합니다 — <br><b>가까운 시일 내 출하를 권장합니다</b>';
+      tierColor = 'var(--main-green)';
+    } else if (score >= 40) {
+      badge.textContent = '🟡 상황 모니터링';
+      badge.className = 'badge badge-tier3';
+      action.innerHTML = '조건이 엇갈립니다 — <br><b>내일 상황을 다시 확인하세요</b>';
+      tierColor = 'var(--warn)';
+    } else if (score >= 20) {
+      badge.textContent = '🔵 대기 권장';
+      badge.className = 'badge badge-tier4';
+      action.innerHTML = '출하 조건이 좋지 않습니다 — <br><b>조건 개선 시까지 대기를 권장합니다</b>';
+      tierColor = '#3b6ec2';
+    } else {
+      badge.textContent = '⚫ 출하 비권장';
+      badge.className = 'badge badge-tier5';
+      action.innerHTML = '현재 출하는 손해가 예상됩니다 — <br><b>조건이 개선될 때까지 기다리세요</b>';
+      tierColor = '#374151';
+    }
+    arc.style.stroke = tierColor;
+    numEl.style.fill = tierColor;
+
+    const w = WEATHER_TEXT[weather];
+    document.getElementById('weatherIcon').textContent = w.icon;
+    document.getElementById('weatherSummary').textContent = `${w.card} · ${w.advice}`;
+
+    const p = PRICE_TEXT[price];
+    document.getElementById('priceSummary').textContent = `${p.card} · ${p.advice}`;
+
+    const pe = PEST_TEXT[pest];
+    document.getElementById('pestIcon').textContent = pe.icon;
+    document.getElementById('pestSummary').textContent = `${pe.card} · ${pe.advice}`;
+  }
+
+  function goTo(screenName) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('screen-' + screenName).classList.add('active');
+    document.querySelectorAll('.nav-item').forEach(n => {
+      n.classList.toggle('active', n.dataset.screen === screenName);
+    });
+    window.scrollTo(0, 0);
+    if (screenName === 'dashboard') animateTrendChart();
+  }
+
+  function animateTrendChart() {
+    const svg = document.querySelector('.trend-chart');
+    if (!svg) return;
+    const line = svg.querySelector('polyline');
+    const len = line.getTotalLength();
+
+    line.style.transition = 'none';
+    line.style.strokeDasharray = len;
+    line.style.strokeDashoffset = len;
+    void line.getBoundingClientRect();
+    line.style.transition = 'stroke-dashoffset 1.1s ease';
+    requestAnimationFrame(() => { line.style.strokeDashoffset = '0'; });
+
+    const dots = svg.querySelectorAll('circle');
+    dots.forEach((dot, i) => {
+      dot.style.transition = 'none';
+      dot.style.opacity = '0';
+      void dot.getBoundingClientRect();
+      dot.style.transition = `opacity .35s ease ${0.35 + i * 0.12}s`;
+      requestAnimationFrame(() => { dot.style.opacity = '1'; });
+    });
+  }
+
+  function openLogin() { document.getElementById('loginModal').classList.add('active'); }
+  function closeLogin() { document.getElementById('loginModal').classList.remove('active'); }
+  function login() {
+    closeLogin();
+    goTo('dashboard');
+    showToast('김농부님, 환영합니다 👋');
+  }
+
+  function showToast(text) {
+    const t = document.getElementById('toast');
+    t.textContent = text;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  /* ---------- Chatbot ---------- */
+  const dummyAnswers = {
+    "지금 출하해도 될까요?": "현재 출하 점수는 72점으로 '출하 권장' 구간입니다. KAMIS 도매가가 최근 3일 연속 상승했고, 이번 주 강수가 적어 작업 여건도 양호해요. 3일 내 출하하시는 것을 추천드립니다 🙂",
+    "이번주 날씨 어때요?": "이번 주는 전반적으로 맑고 강수가 적은 편이에요. 화~수요일에 약한 비가 예보되어 있지만 강도는 약합니다. 출하·작업 모두 적기로 판단됩니다.",
+    "병해충 위험 있나요?": "인근 필지에서 담배가루이 발생 주의보가 발령됐어요. 다만 회원님의 필지는 현재까지 발생 이력이 없습니다. 출하 전 잎 뒷면을 한 번 점검해보시는 걸 권장드려요.",
+    "default": "말씀하신 내용 확인했어요. 현재 필지 기준으로는 특별한 이상 징후는 없습니다. 출하 점수, 날씨, 병해충 중 더 자세히 알고 싶은 항목이 있으신가요?"
+  };
+
+  function appendUserMsg(text) {
+    const wrap = document.createElement('div');
+    wrap.className = 'msg-row user-row';
+    wrap.innerHTML = `<div class="msg user">${text}</div>`;
+    document.getElementById('chatMessages').appendChild(wrap);
+  }
+
+  function appendBotMsg(text) {
+    const wrap = document.createElement('div');
+    wrap.className = 'msg-row';
+    wrap.innerHTML = `<div class="bot-avatar">F</div><div class="msg bot">${text}</div>`;
+    document.getElementById('chatMessages').appendChild(wrap);
+  }
+
+  function showTyping() {
+    const wrap = document.createElement('div');
+    wrap.className = 'msg-row';
+    wrap.id = 'typingRow';
+    wrap.innerHTML = `<div class="bot-avatar">F</div><div class="msg bot typing-dots"><span></span><span></span><span></span></div>`;
+    document.getElementById('chatMessages').appendChild(wrap);
+    scrollChatToBottom();
+  }
+
+  function removeTyping() {
+    const row = document.getElementById('typingRow');
+    if (row) row.remove();
+  }
+
+  function scrollChatToBottom() {
+    const box = document.getElementById('chatMessages');
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function respondTo(text) {
+    showTyping();
+    setTimeout(() => {
+      removeTyping();
+      const answer = dummyAnswers[text] || dummyAnswers.default;
+      appendBotMsg(answer);
+      scrollChatToBottom();
+    }, 900);
+  }
+
+  function sendQuick(text) {
+    appendUserMsg(text);
+    scrollChatToBottom();
+    respondTo(text);
+  }
+
+  function sendMessage() {
+    const input = document.getElementById('chatInput');
+    const text = input.value.trim();
+    if (!text) return;
+    appendUserMsg(text);
+    input.value = '';
+    scrollChatToBottom();
+    respondTo(text);
+  }
+
+  /* ---------- 농지 등록 ---------- */
+  let farmmapConnected = false;
+
+  function connectFarmmap() {
+    farmmapConnected = true;
+    document.getElementById('farmmapBox').style.display = 'none';
+    document.getElementById('farmmapResult').classList.add('active');
+    showToast('팜맵 필지 데이터 연동 완료');
+  }
+
+  function registerField() {
+    if (!farmmapConnected) {
+      showToast('⚠️ 팜맵 필지를 먼저 연동해주세요');
+      document.getElementById('farmmapBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    document.getElementById('registerForm').style.display = 'none';
+    document.getElementById('registerNav').style.display = 'none';
+    document.getElementById('registerSuccess').classList.add('active');
+  }
+
+  /* ---------- 초기 실행 (모든 함수/변수 선언 이후에 실행) ---------- */
+  applyTheme(localStorage.getItem('farmbrain-theme') || 'light');
+  updateScore();
+  animateLandingScore();
+</script>
+</body>
+</html>
